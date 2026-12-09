@@ -1,0 +1,248 @@
+
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#050914">
+<title>NOVA Ambient Station</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050914;color:#eaf5ff;font-family:Arial,sans-serif;min-height:100vh;overflow-x:hidden}
+body:before{content:"";position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 5%,#12345a55,transparent 65%),radial-gradient(ellipse at 90% 90%,#153d4450,transparent 55%);z-index:-1}
+:root{--accent:#50dfff;--glow:#20bfff}
+body.green{--accent:#5dffb0;--glow:#00c879}
+body.purple{--accent:#c59aff;--glow:#8651ff}
+body.orange{--accent:#ffbd75;--glow:#ff773b}
+body.pink{--accent:#ff8fd2;--glow:#ed4ba7}
+header{display:flex;justify-content:space-between;align-items:center;padding:20px 5%;border-bottom:1px solid #ffffff15}
+.logo{font-size:20px;font-weight:bold;letter-spacing:7px;color:var(--accent)}
+.status{font-size:11px;color:#8da8bd;letter-spacing:2px}
+main{max-width:1050px;margin:auto;padding:35px 5%}
+.hero{text-align:center;padding:30px 0 35px}
+.time{font-size:clamp(65px,15vw,125px);font-weight:200;letter-spacing:-5px;color:#f1f8ff;text-shadow:0 0 35px var(--glow)}
+.date{font-size:16px;letter-spacing:3px;color:var(--accent);text-transform:uppercase;margin-top:8px}
+.week{font-size:12px;color:#71869b;margin-top:12px}
+.progress{height:3px;background:#ffffff12;margin:28px auto 8px;max-width:450px;border-radius:10px;overflow:hidden}
+.progress span{display:block;height:100%;width:0;background:var(--accent);box-shadow:0 0 15px var(--glow)}
+.progress-label{font-size:10px;color:#71869b;letter-spacing:2px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.panel{background:#ffffff08;border:1px solid #ffffff17;border-radius:16px;padding:20px;min-width:0;backdrop-filter:blur(12px)}
+.panel h3{font-size:11px;color:var(--accent);letter-spacing:2px;font-weight:normal;margin:0 0 15px}
+.big{font-size:28px;font-weight:300}
+.small{font-size:12px;color:#91a5b8;margin-top:6px;line-height:1.6}
+.weather-icon{font-size:34px;float:right}
+.world{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid #ffffff10;font-size:13px}
+.world:last-child{border:0}
+.controls{margin-top:22px}
+button,select{background:#101d2e;color:#eaf5ff;border:1px solid #ffffff25;border-radius:10px;padding:12px 14px;font-size:12px;margin:4px;cursor:pointer}
+button:active{background:#203d55}
+button.primary{border-color:var(--accent);color:var(--accent)}
+footer{text-align:center;color:#61758a;font-size:10px;letter-spacing:2px;padding:30px}
+#darkScreen{display:none;position:fixed;inset:0;background:#000;z-index:1000}
+body.dark #darkScreen{display:block}
+#camera{position:fixed;width:2px;height:2px;opacity:.01;pointer-events:none;left:-10px;top:-10px}
+#sensorCanvas{display:none}
+#message{font-size:11px;color:#8ba3b9;margin:12px 4px;line-height:1.6}
+@media(max-width:550px){main{padding-top:15px}.grid{gap:9px}.panel{padding:14px}.time{letter-spacing:-3px}.hero{padding:25px 0}.date{font-size:12px}}
+</style>
+</head>
+<body>
+<div id="darkScreen"></div>
+<video id="camera" autoplay muted playsinline></video>
+<canvas id="sensorCanvas" width="32" height="24"></canvas>
+
+<header>
+  <div class="logo">NOVA</div>
+  <div class="status" id="status">AMBIENT STATION</div>
+</header>
+
+<main>
+<section class="hero">
+  <div class="time" id="clock">00:00:00</div>
+  <div class="date" id="date">Chargement...</div>
+  <div class="week" id="week"></div>
+  <div class="progress"><span id="dayBar"></span></div>
+  <div class="progress-label" id="dayLabel">PROGRESSION DE LA JOURNÉE</div>
+</section>
+
+<div class="grid">
+  <section class="panel">
+    <h3>MÉTÉO LOCALE</h3>
+    <div class="weather-icon" id="weatherIcon">☁️</div>
+    <div class="big" id="temperature">--°</div>
+    <div class="small" id="weatherText">Recherche de la météo...</div>
+    <div class="small" id="weatherExtra">En attente...</div>
+  </section>
+
+  <section class="panel">
+    <h3>ASTRONOMIE</h3>
+    <div class="big" id="moon">🌙</div>
+    <div class="small" id="moonText">Phase lunaire</div>
+    <div class="small" id="sunText">Lever et coucher du soleil</div>
+  </section>
+
+  <section class="panel">
+    <h3>HORLOGES MONDIALES</h3>
+    <div class="world"><span>🇫🇷 Paris</span><b id="paris">--:--</b></div>
+    <div class="world"><span>🇯🇵 Tokyo</span><b id="tokyo">--:--</b></div>
+    <div class="world"><span>🇬🇧 Londres</span><b id="london">--:--</b></div>
+    <div class="world"><span>🇺🇸 New York</span><b id="newyork">--:--</b></div>
+  </section>
+
+  <section class="panel">
+    <h3>INFORMATIONS</h3>
+    <div class="big" id="yearProgress">--%</div>
+    <div class="small">Année écoulée</div>
+    <div class="big" style="margin-top:15px" id="humidity">--%</div>
+    <div class="small">Humidité extérieure</div>
+  </section>
+</div>
+
+<section class="panel controls">
+  <h3>PERSONNALISATION</h3>
+  <button onclick="changeTheme('')">CYAN</button>
+  <button onclick="changeTheme('green')">VERT</button>
+  <button onclick="changeTheme('purple')">VIOLET</button>
+  <button onclick="changeTheme('orange')">AMBRE</button>
+  <button onclick="changeTheme('pink')">ROSE</button>
+  <button onclick="toggleSeconds()" id="secondsButton">Masquer secondes</button>
+  <button onclick="toggleFormat()" id="formatButton">Format 24 h</button>
+  <button onclick="fullscreen()">Plein écran</button>
+</section>
+
+<section class="panel controls">
+  <h3>SMART DARKNESS · DÉTECTION AUTOMATIQUE</h3>
+  <div class="small" id="sensorStatus">Détection de lumière non activée.</div>
+  <button class="primary" id="startCamera">ACTIVER LA DÉTECTION AUTOMATIQUE</button>
+  <div id="message">La caméra avant mesure uniquement la luminosité. NOVA ne prend aucune photo et n'enregistre aucune vidéo.</div>
+</section>
+
+<footer>NOVA AMBIENT STATION · DESIGNED FOR THE FUTURE</footer>
+</main>
+
+<script>
+var seconds=true,format24=true,brightBase=0,darkSince=0,lightSince=0,sensorOn=false;
+var $=function(id){return document.getElementById(id)};
+function pad(n){return n<10?'0'+n:n}
+
+function updateClock(){
+ var d=new Date();
+ var h=d.getHours(),m=d.getMinutes(),s=d.getSeconds();
+ $('clock').textContent=(format24?pad(h):pad((h%12)||12))+':'+pad(m)+(seconds?':'+pad(s):'');
+ $('date').textContent=d.toLocaleDateString('fr-FR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+ var start=new Date(d.getFullYear(),0,1),week=Math.ceil((((d-start)/86400000)+start.getDay()+1)/7);
+ $('week').textContent='SEMAINE '+week+' · '+d.getFullYear();
+ var percent=(h*3600+m*60+s)/86400*100;
+ $('dayBar').style.width=percent+'%';
+ $('dayLabel').textContent='JOURNÉE · '+percent.toFixed(1)+'%';
+ var yearStart=new Date(d.getFullYear(),0,1),yearEnd=new Date(d.getFullYear()+1,0,1);
+ $('yearProgress').textContent=((d-yearStart)/(yearEnd-yearStart)*100).toFixed(1)+'%';
+ updateWorld();
+}
+function updateWorld(){
+ var d=new Date();
+ function time(zone){return new Intl.DateTimeFormat('fr-FR',{timeZone:zone,hour:'2-digit',minute:'2-digit',hour12:false}).format(d)}
+ $('paris').textContent=time('Europe/Paris');
+ $('tokyo').textContent=time('Asia/Tokyo');
+ $('london').textContent=time('Europe/London');
+ $('newyork').textContent=time('America/New_York');
+}
+function changeTheme(t){document.body.className=t+(document.body.classList.contains('dark')?' dark':'');localStorage.setItem('novaTheme',t)}
+function toggleSeconds(){seconds=!seconds;$('secondsButton').textContent=seconds?'Masquer secondes':'Afficher secondes';updateClock()}
+function toggleFormat(){format24=!format24;$('formatButton').textContent=format24?'Format 24 h':'Format 12 h';updateClock()}
+function fullscreen(){if(document.documentElement.requestFullscreen)document.documentElement.requestFullscreen()}
+var savedTheme=localStorage.getItem('novaTheme');if(savedTheme)changeTheme(savedTheme);
+
+function moonPhase(){
+ var known=Date.UTC(2000,0,6,18,14),cycle=29.530588853;
+ var age=((Date.now()-known)/86400000)%cycle;if(age<0)age+=cycle;
+ var names=['Nouvelle lune','Premier croissant','Premier quartier','Lune gibbeuse croissante','Pleine lune','Lune gibbeuse décroissante','Dernier quartier','Dernier croissant'];
+ var icons=['🌑','🌒','🌓','🌔','🌕','🌖','🌗','🌘'];
+ var i=Math.round(age/cycle*8)%8;
+ $('moon').textContent=icons[i];$('moonText').textContent=names[i];
+}
+moonPhase();
+
+var weatherCodes={
+ 0:['☀️','Ciel dégagé'],1:['🌤️','Principalement dégagé'],2:['⛅','Partiellement nuageux'],3:['☁️','Couvert'],
+ 45:['🌫️','Brouillard'],48:['🌫️','Brouillard givrant'],51:['🌦️','Bruine légère'],53:['🌦️','Bruine'],
+ 55:['🌧️','Bruine dense'],61:['🌧️','Pluie légère'],63:['🌧️','Pluie'],65:['🌧️','Pluie forte'],
+ 71:['🌨️','Neige légère'],73:['❄️','Neige'],75:['❄️','Neige forte'],80:['🌦️','Averses'],81:['🌧️','Averses fortes'],82:['⛈️','Averses violentes'],95:['⛈️','Orage']
+};
+function showWeather(data,offline){
+ var c=weatherCodes[data.current.weather_code]||['🌡️','Conditions météo'];
+ $('weatherIcon').textContent=c[0];
+ $('temperature').textContent=Math.round(data.current.temperature_2m)+'°C';
+ $('weatherText').textContent=c[1]+' · Vent '+Math.round(data.current.wind_speed_10m)+' km/h';
+ $('weatherExtra').textContent='Ressenti : '+Math.round(data.current.apparent_temperature)+'°C · '+(offline?'Dernière mesure enregistrée':'Mis à jour maintenant');
+ $('humidity').textContent=Math.round(data.current.relative_humidity_2m)+'%';
+ if(data.daily&&data.daily.sunrise){
+  var rise=new Date(data.daily.sunrise[0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  var set=new Date(data.daily.sunset[0]).toLocaleTimeString('fr-FR',{hour:'2-digit',minute:'2-digit'});
+  $('sunText').textContent='Lever '+rise+' · Coucher '+set;
+ }
+}
+function loadWeather(){
+ var cached=localStorage.getItem('novaWeather');
+ if(cached){try{showWeather(JSON.parse(cached),true)}catch(e){}}
+ if(!navigator.geolocation){$('weatherText').textContent='Localisation indisponible';return}
+ navigator.geolocation.getCurrentPosition(function(pos){
+  var lat=pos.coords.latitude,lon=pos.coords.longitude;
+  var url='https://api.open-meteo.com/v1/forecast?latitude='+lat+'&longitude='+lon+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&daily=sunrise,sunset&timezone=auto&forecast_days=1';
+  fetch(url).then(function(r){if(!r.ok)throw Error('Météo indisponible');return r.json()}).then(function(data){
+   localStorage.setItem('novaWeather',JSON.stringify(data));showWeather(data,false);
+  }).catch(function(){$('weatherText').textContent='Hors connexion · dernière météo conservée';});
+ },function(){$('weatherText').textContent='Autorise la localisation pour la météo';},{timeout:10000});
+}
+loadWeather();
+setInterval(updateClock,1000);updateClock();
+setInterval(loadWeather,30*60*1000);
+
+function setDark(v){
+ document.body.classList.toggle('dark',v);
+ $('status').textContent=v?'SLEEP MODE':'AMBIENT STATION';
+}
+function startCamera(){
+ var video=$('camera'),button=$('startCamera');
+ var gum=navigator.mediaDevices&&navigator.mediaDevices.getUserMedia;
+ if(!gum){$('sensorStatus').textContent='Caméra non disponible dans ce navigateur.';return}
+ button.disabled=true;
+ gum.call(navigator.mediaDevices,{video:{facingMode:'user'},audio:false}).then(function(stream){
+  video.srcObject=stream;
+  return video.play();
+ }).then(function(){
+  sensorOn=true;
+  $('sensorStatus').textContent='Détection automatique active · caméra avant';
+  button.textContent='DÉTECTION ACTIVÉE';
+  var canvas=$('sensorCanvas'),ctx=canvas.getContext('2d');
+  setInterval(function(){
+   if(video.readyState<2)return;
+   try{
+    ctx.drawImage(video,0,0,32,24);
+    var pixels=ctx.getImageData(0,0,32,24).data,total=0;
+    for(var i=0;i<pixels.length;i+=4)total+=(pixels[i]*.299+pixels[i+1]*.587+pixels[i+2]*.114);
+    var avg=total/(pixels.length/4);
+    if(!brightBase&&avg>35)brightBase=avg;
+    if(avg>brightBase*.7)brightBase=brightBase*.96+avg*.04;
+    var darkLimit=Math.max(9,brightBase*.34),lightLimit=Math.max(18,brightBase*.52);
+    if(avg<darkLimit){
+     lightSince=0;if(!darkSince)darkSince=Date.now();
+     if(Date.now()-darkSince>7000)setDark(true);
+    }else if(avg>lightLimit){
+     darkSince=0;if(!lightSince)lightSince=Date.now();
+     if(Date.now()-lightSince>1800)setDark(false);
+    }
+   }catch(e){}
+  },1000);
+ }).catch(function(err){
+  button.disabled=false;
+  $('sensorStatus').textContent='Caméra refusée ou indisponible. Autorise son accès dans Safari.';
+  $('message').textContent='Erreur : '+err.message;
+ });
+}
+$('startCamera').addEventListener('click',startCamera);
+if('serviceWorker' in navigator){window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(){});});}
+</script>
+</body>
+</html>
